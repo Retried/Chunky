@@ -2,7 +2,6 @@ package org.popcraft.chunky.mixin;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.profiling.InactiveProfiler;
 import org.popcraft.chunky.ducks.MinecraftServerExtension;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -22,17 +21,16 @@ public abstract class MinecraftServerMixin implements MinecraftServerExtension {
     @Unique
     private final AtomicBoolean chunky$needChunkSystemHousekeeping = new AtomicBoolean(false);
 
-    @Inject(method = "tickServer", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/MinecraftServer;tickConnection()V"))
-    private void tickPaused(BooleanSupplier booleanSupplier, CallbackInfo ci) {
+    @Inject(method = "tickServer", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/MinecraftServer;tickChildren(Ljava/util/function/BooleanSupplier;)V", shift = At.Shift.AFTER))
+    private void chunky$afterTickChildren(final BooleanSupplier booleanSupplier, final CallbackInfo ci) {
         this.chunky$runChunkSystemHousekeeping(booleanSupplier);
     }
 
     @Override
-    public void chunky$runChunkSystemHousekeeping(BooleanSupplier haveTime) {
+    public void chunky$runChunkSystemHousekeeping(final BooleanSupplier haveTime) {
         if (this.chunky$needChunkSystemHousekeeping.compareAndSet(true, false)) {
-            for (ServerLevel level : this.getAllLevels()) {
+            for (final ServerLevel level : this.getAllLevels()) {
                 ((ChunkMapMixin) level.getChunkSource().chunkMap).invokeTick(() -> true); // push the vanilla chunk system to unload unneeded chunks ASAP
-                ((ServerChunkCacheMixin) level.getChunkSource()).invokeBroadcastChangedChunks(InactiveProfiler.INSTANCE);
                 ((ServerLevelMixin) level).getEntityManager().tick();
             }
         }

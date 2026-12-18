@@ -1,9 +1,9 @@
 package org.popcraft.chunky.platform;
 
 import net.minecraft.SharedConstants;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.ServerInterface;
 import net.minecraft.server.level.ServerLevel;
@@ -33,11 +33,11 @@ public class ForgeServer implements Server {
 
     @Override
     public Optional<World> getWorld(final String name) {
-        return Optional.ofNullable(Identifier.tryParse(name))
-                .map(resourceLocation -> server.getLevel(ResourceKey.create(Registries.DIMENSION, resourceLocation)))
+        return Optional.ofNullable(ResourceLocation.tryParse(name))
+                .map(resourceLocation -> server.getLevel(ResourceKey.create(Registry.DIMENSION_REGISTRY, resourceLocation)))
                 .or(() -> {
                     for (final ServerLevel level : server.getAllLevels()) {
-                        if (name.equals(level.dimension().identifier().getPath())) {
+                        if (name.equals(level.dimension().location().getPath())) {
                             return Optional.of(level);
                         }
                     }
@@ -64,7 +64,7 @@ public class ForgeServer implements Server {
 
     @Override
     public int getDataVersion() {
-        return SharedConstants.getCurrentVersion().dataVersion().version();
+        return SharedConstants.getCurrentVersion().getDataVersion().getVersion();
     }
 
     @Override

@@ -19,10 +19,13 @@ public interface ChunkMapMixin {
     @Invoker("getVisibleChunkIfPresent")
     public ChunkHolder invokeGetVisibleChunkIfPresent(long pos);
 
+    @Invoker("getUpdatingChunkIfPresent")
+    public ChunkHolder invokeGetUpdatingChunkIfPresent(long pos);
+
     @Invoker("readChunk")
     public CompletableFuture<Optional<CompoundTag>> invokeReadChunk(ChunkPos pos);
 
-    @Invoker
+    @Invoker("tick")
     void invokeTick(BooleanSupplier booleanSupplier);
 
     @Accessor

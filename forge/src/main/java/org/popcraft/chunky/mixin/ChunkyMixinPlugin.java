@@ -10,8 +10,7 @@ import java.util.Set;
 public class ChunkyMixinPlugin implements IMixinConfigPlugin {
     private static final boolean BOOST_UNLOAD_PRIORITY = Boolean.parseBoolean(System.getProperty("chunky.boostUnloadPriority", "true"));
     private static final Set<String> UNLOAD_PRIORITY_MIXINS = Set.of(
-            "org.popcraft.chunky.mixin.ChunkHolderMixin",
-            "org.popcraft.chunky.mixin.ChunkMapPatchMixin"
+            "org.popcraft.chunky.mixin.ChunkHolderMixin"
     );
     private boolean applyUnloadPriorityMixins;
 

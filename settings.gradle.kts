@@ -1,18 +1,19 @@
 pluginManagement {
     repositories {
         gradlePluginPortal()
-        maven("https://maven.fabricmc.net/")
-        maven("https://repo.codemc.io/repository/relativitymc/")
-        exclusiveContent {
-            forRepository {
-                maven("https://repo.srnyx.com/snapshots/")
-            }
-            filter {
-                includeModule("me.modmuss50", "mod-publish-plugin")
-                includeModule("me.modmuss50.mod-publish-plugin", "me.modmuss50.mod-publish-plugin.gradle.plugin")
+        maven("https://maven.minecraftforge.net/")
+    }
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == "org.spongepowered.mixin") {
+                useModule("org.spongepowered:mixingradle:${requested.version}")
             }
         }
     }
+}
+
+plugins {
+    id("org.gradle.toolchains.foojay-resolver-convention") version "0.8.0"
 }
 
 rootProject.name = "chunky"
@@ -20,13 +21,7 @@ rootProject.name = "chunky"
 sequenceOf(
     "nbt",
     "common",
-    "paperlib",
-    "bukkit",
-    "paper",
-    "fabric",
-    "forge",
-    "neoforge",
-    "sponge"
+    "forge"
 ).forEach {
     include("${rootProject.name}-$it")
     project(":${rootProject.name}-$it").projectDir = file(it)

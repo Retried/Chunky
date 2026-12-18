@@ -1,10 +1,10 @@
 package org.popcraft.chunky.mixin;
 
-import net.minecraft.server.level.ChunkResult;
+import com.mojang.datafixers.util.Either;
+import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerChunkCache;
-import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
@@ -14,14 +14,11 @@ import java.util.concurrent.CompletableFuture;
 public interface ServerChunkCacheMixin {
     @SuppressWarnings("UnnecessaryModifier")
     @Invoker("getChunkFutureMainThread")
-    public CompletableFuture<ChunkResult<ChunkAccess>> invokeGetChunkFutureMainThread(final int chunkX,
-                                                                                      final int chunkZ,
-                                                                                      final ChunkStatus toStatus,
-                                                                                      final boolean create);
+    public CompletableFuture<Either<ChunkAccess, ChunkHolder.ChunkLoadingFailure>> invokeGetChunkFutureMainThread(final int chunkX,
+                                                                                                                  final int chunkZ,
+                                                                                                                  final ChunkStatus toStatus,
+                                                                                                                  final boolean create);
 
     @Invoker
     boolean invokeRunDistanceManagerUpdates();
-
-    @Invoker
-    void invokeBroadcastChangedChunks(ProfilerFiller arg);
 }

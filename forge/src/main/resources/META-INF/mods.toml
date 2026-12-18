@@ -1,5 +1,5 @@
 modLoader="javafml"
-loaderVersion="[67,)"
+loaderVersion="[43,)"
 license="GNU GPLv3"
 issueTrackerURL="${github}/issues"
 [[mods]]
@@ -13,12 +13,12 @@ description="${description}"
 [[dependencies.chunky]]
    modId="forge"
    mandatory=true
-   versionRange="[67,)"
+   versionRange="[43,44)"
    ordering="NONE"
    side="BOTH"
 [[dependencies.chunky]]
    modId="minecraft"
    mandatory=true
-   versionRange="[26.4,)"
+   versionRange="[1.19.2,1.19.3)"
    ordering="NONE"
    side="BOTH"

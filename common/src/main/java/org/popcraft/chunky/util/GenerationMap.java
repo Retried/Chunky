@@ -55,9 +55,9 @@ public final class GenerationMap {
         this.minChunkZ = selection.centerChunkZ() - selection.radiusChunksZ();
         this.chunksX = 2 * selection.radiusChunksX() + 1;
         this.chunksZ = 2 * selection.radiusChunksZ() + 1;
-        this.scale = Math.ceilDiv(Math.max(chunksX, chunksZ), MAX_SIZE);
-        this.width = Math.ceilDiv(chunksX, scale);
-        this.height = Math.ceilDiv(chunksZ, scale);
+        this.scale = ceilDiv(Math.max(chunksX, chunksZ), MAX_SIZE);
+        this.width = ceilDiv(chunksX, scale);
+        this.height = ceilDiv(chunksZ, scale);
         this.pixels = new byte[width * height];
         if (scale == 1) {
             this.present = null;
@@ -217,5 +217,9 @@ public final class GenerationMap {
         if (!ImageIO.write(image, "png", path.toFile())) {
             throw new IOException("No PNG writer available");
         }
+    }
+
+    private static int ceilDiv(final int x, final int y) {
+        return -Math.floorDiv(-x, y);
     }
 }

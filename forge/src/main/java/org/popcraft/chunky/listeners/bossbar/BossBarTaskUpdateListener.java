@@ -1,7 +1,7 @@
 package org.popcraft.chunky.listeners.bossbar;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerPlayer;
@@ -15,13 +15,12 @@ import org.popcraft.chunky.platform.ForgeWorld;
 import org.popcraft.chunky.platform.World;
 
 import java.util.Map;
-import java.util.UUID;
 import java.util.function.Consumer;
 
 public class BossBarTaskUpdateListener implements Consumer<GenerationTaskUpdateEvent> {
-    private final Map<Identifier, ServerBossEvent> bossBars;
+    private final Map<ResourceLocation, ServerBossEvent> bossBars;
 
-    public BossBarTaskUpdateListener(final Map<Identifier, ServerBossEvent> bossBars) {
+    public BossBarTaskUpdateListener(final Map<ResourceLocation, ServerBossEvent> bossBars) {
         this.bossBars = bossBars;
     }
 
@@ -30,7 +29,7 @@ public class BossBarTaskUpdateListener implements Consumer<GenerationTaskUpdateE
         final GenerationTask task = event.generationTask();
         final Chunky chunky = task.getChunky();
         final World world = task.getSelection().world();
-        final Identifier worldIdentifier = Identifier.tryParse(world.getKey());
+        final ResourceLocation worldIdentifier = ResourceLocation.tryParse(world.getKey());
         if (worldIdentifier == null || !(world instanceof final ForgeWorld forgeWorld)) {
             return;
         }
@@ -42,7 +41,7 @@ public class BossBarTaskUpdateListener implements Consumer<GenerationTaskUpdateE
         final MinecraftServer server = forgeWorld.getWorld().getServer();
         final boolean singleplayer = server.isSingleplayer();
         for (final ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if ((singleplayer && server.isSingleplayerOwner(player.nameAndId())) || hasBossBarPermission(player)) {
+            if ((singleplayer && server.isSingleplayerOwner(player.getGameProfile())) || hasBossBarPermission(player)) {
                 bossBar.addPlayer(player);
             } else {
                 bossBar.removePlayer(player);
@@ -66,9 +65,8 @@ public class BossBarTaskUpdateListener implements Consumer<GenerationTaskUpdateE
         return new ForgeSender(player.createCommandSourceStack()).hasPermission("chunky.progress.bossbar");
     }
 
-    private ServerBossEvent createNewBossBar(final Identifier worldIdentifier) {
+    private ServerBossEvent createNewBossBar(final ResourceLocation worldIdentifier) {
         final ServerBossEvent bossBar = new ServerBossEvent(
-                UUID.randomUUID(),
                 Component.nullToEmpty(worldIdentifier.toString()),
                 bossBarColor(worldIdentifier),
                 BossEvent.BossBarOverlay.PROGRESS
@@ -79,13 +77,13 @@ public class BossBarTaskUpdateListener implements Consumer<GenerationTaskUpdateE
         return bossBar;
     }
 
-    private static BossEvent.BossBarColor bossBarColor(Identifier worldIdentifier) {
+    private static BossEvent.BossBarColor bossBarColor(ResourceLocation worldIdentifier) {
         final BossEvent.BossBarColor bossBarColor;
-        if (Level.OVERWORLD.identifier().equals(worldIdentifier)) {
+        if (Level.OVERWORLD.location().equals(worldIdentifier)) {
             bossBarColor = BossEvent.BossBarColor.GREEN;
-        } else if (Level.NETHER.identifier().equals(worldIdentifier)) {
+        } else if (Level.NETHER.location().equals(worldIdentifier)) {
             bossBarColor = BossEvent.BossBarColor.RED;
-        } else if (Level.END.identifier().equals(worldIdentifier)) {
+        } else if (Level.END.location().equals(worldIdentifier)) {
             bossBarColor = BossEvent.BossBarColor.PURPLE;
         } else {
             bossBarColor = BossEvent.BossBarColor.BLUE;

@@ -4,6 +4,10 @@
 
 Minecraft chunk pre-generator, supporting a wide variety of server implementations including Spigot, Paper, Fabric, Forge, NeoForge, and Sponge.
 
+> **This fork is a backport of the latest Chunky (1.5) to Minecraft 1.19.2 / Forge 43.x** (built against Forge 43.3.8, e.g. for the Valhelsia 5 modpack).
+> Only the Forge platform is built here. Build with JDK 17: `./gradlew build`, then take `forge/build/libs/Chunky-Forge-<version>.jar`.
+> Works on dedicated servers and in singleplayer; clients connecting to a server do not need the mod.
+
 Pre-generate chunks, quickly, efficiently, and safely!
 
 ## Getting Started
