@@ -18,14 +18,18 @@ public final class MaxWorkingCount {
                 .filter(Thread[].class::isInstance)
                 .map(coreThreads -> ((Thread[]) coreThreads).length);
         if (moonriseWorkerThreads.isPresent()) {
-            return Math.clamp(moonriseWorkerThreads.get() * 8L, DEFAULT, 512);
+            return clamp(moonriseWorkerThreads.get() * 8L, DEFAULT, 512);
         }
         final Optional<Integer> c2meParallelism = Reflection.getStaticField("com.ishland.c2me.base.common.GlobalExecutors", "GLOBAL_EXECUTOR_PARALLELISM")
                 .filter(Integer.class::isInstance)
                 .map(Integer.class::cast);
         if (c2meParallelism.isPresent()) {
-            return Math.clamp(c2meParallelism.get() * 8L, DEFAULT, 1024);
+            return clamp(c2meParallelism.get() * 8L, DEFAULT, 1024);
         }
         return DEFAULT;
+    }
+
+    private static int clamp(final long value, final int min, final int max) {
+        return (int) Math.min(max, Math.max(value, min));
     }
 }

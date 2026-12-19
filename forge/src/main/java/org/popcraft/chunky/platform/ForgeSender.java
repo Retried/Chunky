@@ -2,9 +2,8 @@ package org.popcraft.chunky.platform;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.server.permission.PermissionAPI;
@@ -20,6 +19,7 @@ import java.util.Map;
 import static org.popcraft.chunky.util.Translator.translateKey;
 
 public class ForgeSender implements Sender {
+    private static final int OP_PERMISSION_LEVEL = 2;
     private static final Map<String, PermissionNode<Boolean>> PERMISSION_NODES = new HashMap<>();
     private final CommandSourceStack source;
 
@@ -64,9 +64,9 @@ public class ForgeSender implements Sender {
             if (node != null && PermissionAPI.getRegisteredNodes().contains(node)) {
                 return PermissionAPI.getPermission(player, node);
             }
-            return !hasPermissionManager() && source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
+            return !hasPermissionManager() && source.hasPermission(OP_PERMISSION_LEVEL);
         }
-        return source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
+        return source.hasPermission(OP_PERMISSION_LEVEL);
     }
 
     public static void registerPermissions(final PermissionGatherEvent.Nodes event) {
@@ -78,17 +78,17 @@ public class ForgeSender implements Sender {
     }
 
     private static void addPermissionNode(final String namespace, final String path, final boolean defaultOp) {
-        final PermissionNode<Boolean> node = new PermissionNode<>(namespace, path, PermissionTypes.BOOLEAN, (player, uuid, context) -> player != null && player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER) && (defaultOp || !hasPermissionManager()));
+        final PermissionNode<Boolean> node = new PermissionNode<>(namespace, path, PermissionTypes.BOOLEAN, (player, uuid, context) -> player != null && player.hasPermissions(OP_PERMISSION_LEVEL) && (defaultOp || !hasPermissionManager()));
         PERMISSION_NODES.put(node.getNodeName(), node);
     }
 
     private static boolean hasPermissionManager() {
-        final Identifier handler = PermissionAPI.getActivePermissionHandler();
+        final ResourceLocation handler = PermissionAPI.getActivePermissionHandler();
         return handler != null && !DefaultPermissionHandler.IDENTIFIER.equals(handler);
     }
 
     @Override
     public void sendMessage(final String key, final boolean prefixed, final Object... args) {
-        source.sendSuccess(() -> Component.nullToEmpty(translateKey(key, prefixed, args).replaceAll("&[0-9a-fk-orA-FK-OR]", "")), false);
+        source.sendSuccess(Component.nullToEmpty(translateKey(key, prefixed, args).replaceAll("&[0-9a-fk-orA-FK-OR]", "")), false);
     }
 }

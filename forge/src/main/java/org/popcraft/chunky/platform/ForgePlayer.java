@@ -4,10 +4,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.Relative;
 import org.popcraft.chunky.platform.util.Location;
 
-import java.util.EnumSet;
 import java.util.UUID;
 
 import static org.popcraft.chunky.util.Translator.translateKey;
@@ -32,7 +30,7 @@ public class ForgePlayer extends ForgeSender implements Player {
 
     @Override
     public World getWorld() {
-        return new ForgeWorld(player.level());
+        return new ForgeWorld(player.getLevel());
     }
 
     @Override
@@ -54,16 +52,17 @@ public class ForgePlayer extends ForgeSender implements Player {
     public void teleport(final Location location) {
         final ServerLevel level = ((ForgeWorld) location.getWorld()).getWorld();
         final Entity vehicle = player.getRootVehicle();
-        if (vehicle != player && vehicle.level() == level) {
-            vehicle.teleportTo(level, location.getX(), location.getY(), location.getZ(), EnumSet.noneOf(Relative.class), location.getYaw(), location.getPitch(), true);
+        if (vehicle != player && vehicle.getLevel() == level) {
+            vehicle.moveTo(location.getX(), location.getY(), location.getZ(), location.getYaw(), location.getPitch());
+            vehicle.teleportTo(location.getX(), location.getY(), location.getZ());
         } else {
-            player.teleportTo(level, location.getX(), location.getY(), location.getZ(), EnumSet.noneOf(Relative.class), location.getYaw(), location.getPitch(), true);
+            player.teleportTo(level, location.getX(), location.getY(), location.getZ(), location.getYaw(), location.getPitch());
         }
     }
 
     @Override
     public void sendActionBar(final String key) {
-        player.sendOverlayMessage(formatColored(translateKey(key, false)));
+        player.displayClientMessage(formatColored(translateKey(key, false)), true);
     }
 
     private Component formatColored(final String message) {

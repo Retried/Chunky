@@ -2,24 +2,27 @@ package org.popcraft.chunky.platform;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.core.Registry;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.visitors.CollectFields;
 import net.minecraft.nbt.visitors.FieldSelector;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ChunkHolder;
-import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.util.Unit;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.LevelResource;
+import org.popcraft.chunky.ChunkyForge;
 import org.popcraft.chunky.ducks.MinecraftServerExtension;
 import org.popcraft.chunky.mixin.ChunkHolderAccess;
 import org.popcraft.chunky.mixin.ChunkMapMixin;
@@ -38,8 +41,8 @@ import java.util.function.Function;
 
 public class ForgeWorld implements World {
     private static final int TICKING_LOAD_DURATION = Input.tryInteger(System.getProperty("chunky.tickingLoadDuration")).orElse(0);
-    private static final TicketType CHUNKY = new TicketType(0L, TicketType.FLAG_LOADING);
-    private static final TicketType CHUNKY_TICKING = new TicketType(TICKING_LOAD_DURATION * 20L, TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION);
+    private static final TicketType<Unit> CHUNKY = TicketType.create(ChunkyForge.MOD_ID, (unit, unit2) -> 0);
+    private static final TicketType<Unit> CHUNKY_TICKING = TicketType.create(ChunkyForge.MOD_ID + "_ticking", (unit, unit2) -> 0, Math.max(0, TICKING_LOAD_DURATION) * 20);
     private static final boolean UPDATE_CHUNK_NBT = Boolean.getBoolean("chunky.updateChunkNbt");
     private static final long FULL_STATE_CONFIRMATION_TIMEOUT_SECONDS = 30;
     private final ServerLevel world;
@@ -54,7 +57,7 @@ public class ForgeWorld implements World {
 
     @Override
     public String getName() {
-        return world.dimension().identifier().toString();
+        return world.dimension().location().toString();
     }
 
     @Override
@@ -64,20 +67,21 @@ public class ForgeWorld implements World {
 
     @Override
     public CompletableFuture<Boolean> isChunkGenerated(final int x, final int z) {
+        if (Thread.currentThread() != world.getServer().getRunningThread()) {
+            return CompletableFuture.supplyAsync(() -> isChunkGenerated(x, z), world.getServer()).thenCompose(Function.identity());
+        }
         final ChunkPos chunkPos = new ChunkPos(x, z);
         final ServerChunkCache serverChunkCache = world.getChunkSource();
-        final ChunkMap chunkStorage = serverChunkCache.chunkMap;
-        final ChunkMapMixin chunkMapMixin = (ChunkMapMixin) chunkStorage;
-        final ChunkHolder loadedChunkHolder = chunkMapMixin.invokeGetVisibleChunkIfPresent(chunkPos.pack());
-        if (loadedChunkHolder != null && loadedChunkHolder.getLatestStatus() == ChunkStatus.FULL) {
+        final ChunkMapMixin chunkMapMixin = (ChunkMapMixin) serverChunkCache.chunkMap;
+        final ChunkHolder loadedChunkHolder = chunkMapMixin.invokeGetVisibleChunkIfPresent(chunkPos.toLong());
+        if (loadedChunkHolder != null && loadedChunkHolder.getLastAvailableStatus() == ChunkStatus.FULL) {
             return CompletableFuture.completedFuture(true);
         }
         if (UPDATE_CHUNK_NBT) {
             return chunkMapMixin.invokeReadChunk(chunkPos)
                     .thenApply(optionalNbt -> optionalNbt
-                            .flatMap(chunkNbt -> chunkNbt.getString("Status")
-                                    .or(() -> chunkNbt.getString("status")))
-                            .map(status -> "minecraft:full".equals(status) || "full".equals(status))
+                            .map(ForgeWorld::readStatus)
+                            .map(ForgeWorld::isFullStatus)
                             .orElse(false));
         }
         final CollectFields statusCollector = new CollectFields(
@@ -87,13 +91,24 @@ public class ForgeWorld implements World {
         return serverChunkCache.chunkScanner().scanChunk(chunkPos, statusCollector)
                 .thenApply(ignored -> {
                     if (statusCollector.getResult() instanceof final CompoundTag chunkNbt) {
-                        final String status = chunkNbt.getString("Status")
-                                .or(() -> chunkNbt.getString("status"))
-                                .orElse(null);
-                        return "minecraft:full".equals(status) || "full".equals(status);
+                        return isFullStatus(readStatus(chunkNbt));
                     }
                     return false;
                 });
+    }
+
+    private static String readStatus(final CompoundTag chunkNbt) {
+        if (chunkNbt.contains("Status", Tag.TAG_STRING)) {
+            return chunkNbt.getString("Status");
+        }
+        if (chunkNbt.contains("status", Tag.TAG_STRING)) {
+            return chunkNbt.getString("status");
+        }
+        return null;
+    }
+
+    private static boolean isFullStatus(final String status) {
+        return "minecraft:full".equals(status) || "full".equals(status);
     }
 
     @Override
@@ -103,18 +118,19 @@ public class ForgeWorld implements World {
         } else {
             final ChunkPos chunkPos = new ChunkPos(x, z);
             final ServerChunkCache serverChunkCache = world.getChunkSource();
-            serverChunkCache.addTicketWithRadius(CHUNKY, chunkPos, 0);
+            final ChunkMapMixin chunkMapMixin = (ChunkMapMixin) serverChunkCache.chunkMap;
+            serverChunkCache.addRegionTicket(CHUNKY, chunkPos, 0, Unit.INSTANCE);
             if (TICKING_LOAD_DURATION > 0) {
-                serverChunkCache.addTicketWithRadius(CHUNKY_TICKING, chunkPos, 1);
+                serverChunkCache.addRegionTicket(CHUNKY_TICKING, chunkPos, 1, Unit.INSTANCE);
             }
             ((ServerChunkCacheMixin) serverChunkCache).invokeRunDistanceManagerUpdates();
-            final Executor mainThreadExecutor = ((ChunkMapMixin) serverChunkCache.chunkMap).getMainThreadExecutor();
+            final Executor mainThreadExecutor = chunkMapMixin.getMainThreadExecutor();
             return ((ServerChunkCacheMixin) serverChunkCache).invokeGetChunkFutureMainThread(x, z, ChunkStatus.FULL, false)
                     .thenComposeAsync(ignored -> {
-                        ChunkHolder holder = serverChunkCache.chunkMap.getUpdatingChunkIfPresent(chunkPos.pack());
+                        final ChunkHolder holder = chunkMapMixin.invokeGetUpdatingChunkIfPresent(chunkPos.toLong());
                         if (holder != null) {
                             // workaround to prevent memory leaks in vanilla chunk system when racing with entity chunks
-                            CompletableFuture<?> pendingFullStateConfirmation = ((ChunkHolderAccess) holder).chunky$getPendingFullStateConfirmation();
+                            final CompletableFuture<?> pendingFullStateConfirmation = ((ChunkHolderAccess) holder).chunky$getPendingFullStateConfirmation();
                             if (pendingFullStateConfirmation != null && !pendingFullStateConfirmation.isDone()) {
                                 return pendingFullStateConfirmation.thenApplyAsync(o -> null, mainThreadExecutor).completeOnTimeout(null, FULL_STATE_CONFIRMATION_TIMEOUT_SECONDS, TimeUnit.SECONDS);
                             }
@@ -123,7 +139,7 @@ public class ForgeWorld implements World {
                     }, mainThreadExecutor)
                     .thenApplyAsync(Function.identity(), mainThreadExecutor)
                     .whenCompleteAsync((ignored, throwable) -> {
-                        serverChunkCache.removeTicketWithRadius(CHUNKY, chunkPos, 0);
+                        serverChunkCache.removeRegionTicket(CHUNKY, chunkPos, 0, Unit.INSTANCE);
                         ((MinecraftServerExtension) world.getServer()).chunky$markChunkSystemHousekeeping();
                     }, world.getServer())
                     .thenApply(ignored -> null);
@@ -142,10 +158,9 @@ public class ForgeWorld implements World {
 
     @Override
     public Location getSpawn() {
-        final BlockPos pos = world.getRespawnData().pos();
-        final float yaw = world.getRespawnData().yaw();
-        final float pitch = world.getRespawnData().pitch();
-        return new Location(this, pos.getX(), pos.getY(), pos.getZ(), yaw, pitch);
+        final BlockPos pos = world.getSharedSpawnPos();
+        final float angle = world.getSharedSpawnAngle();
+        return new Location(this, pos.getX(), pos.getY(), pos.getZ(), angle, 0);
     }
 
     @Override
@@ -162,10 +177,10 @@ public class ForgeWorld implements World {
         if (height >= logicalHeight) {
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, logicalHeight, z);
             int air = 0;
-            while (pos.getY() > world.getMinY()) {
+            while (pos.getY() > world.getMinBuildHeight()) {
                 pos = pos.move(Direction.DOWN);
                 final BlockState blockState = world.getBlockState(pos);
-                if (blockState.isSolid() && air > 1) {
+                if (blockState.getMaterial().isSolid() && air > 1) {
                     return pos.getY() + 1;
                 }
                 air = blockState.isAir() ? air + 1 : 0;
@@ -187,17 +202,15 @@ public class ForgeWorld implements World {
     @Override
     public void playEffect(final Player player, final String effect) {
         final Location location = player.getLocation();
-        final BlockPos pos = BlockPos.containing(location.getX(), location.getY(), location.getZ());
+        final BlockPos pos = new BlockPos(Mth.floor(location.getX()), Mth.floor(location.getY()), Mth.floor(location.getZ()));
         Input.tryInteger(effect).ifPresent(eventId -> world.levelEvent(eventId, pos, 0));
     }
 
     @Override
     public void playSound(final Player player, final String sound) {
         final Location location = player.getLocation();
-        world.getServer()
-                .registryAccess()
-                .get(Registries.SOUND_EVENT)
-                .flatMap(soundEventRegistry -> soundEventRegistry.value().getOptional(Identifier.tryParse(sound)))
+        Optional.ofNullable(ResourceLocation.tryParse(sound))
+                .flatMap(Registry.SOUND_EVENT::getOptional)
                 .ifPresent(soundEvent -> world.playSound(null, location.getX(), location.getY(), location.getZ(), soundEvent, SoundSource.MASTER, 2f, 1f));
     }
 
