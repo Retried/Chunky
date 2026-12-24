@@ -45,7 +45,8 @@ subprojects {
 
 fun commitsSinceLastTag(): String {
     return try {
-        val process = ProcessBuilder("git", "describe", "--tags")
+        // Skip this fork's own release tags (e.g. 1.5.122-forge-1.19.2), so the count continues from the upstream tag
+        val process = ProcessBuilder("git", "describe", "--tags", "--exclude", "*-*")
             .directory(rootDir)
             .redirectErrorStream(true)
             .start()
